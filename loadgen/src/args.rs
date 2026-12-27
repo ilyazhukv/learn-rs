@@ -14,6 +14,7 @@ pub fn usage() -> String {
     )
 }
 
+#[derive(Debug, PartialEq)]
 pub struct Config {
     pub url: String,
     pub requests: u64,
@@ -21,6 +22,7 @@ pub struct Config {
     pub timeout: u64,
 }
 
+#[derive(Debug, PartialEq)]
 pub enum Parsed {
     Config(Config),
     Help,
@@ -74,5 +76,31 @@ fn take_value(iter: &mut impl Iterator<Item = String>, flag: &str) -> Result<Str
     match iter.next() {
         Some(val) => Ok(val),
         None => Err(format!("{flag} requires a value")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    
+    fn parse_strs(args: &[&str]) -> Result<Parsed, String> {
+        parse(args.iter().map(|s| s.to_string()).collect())
+    }
+
+    #[test]
+    fn parse_cases() {
+        let cases: &[(&str, &[&str], Result<Parsed, String>)] = &[
+            ("help flag", &["-h"], Ok(Parsed::Help)),
+            ("default only", &[], Ok(Parsed::Config(Config::default()))),
+            ("override url only", &["--url", "http://example.com"], Ok(Parsed::Config(Config
+                {url: "http://example.com".to_string(), ..Default::default()}))),
+            ("missing value", &["--url"], Err("--url requires a value".to_string())),
+            ("unknown flag", &["--test_flag"], Err("unknown flag: --test_flag".to_string())),
+        ];
+
+        for (name, args, expected) in cases {
+            let actual = parse_strs(args);
+            assert_eq!(actual, *expected, "case: {name}");
+        }
     }
 }
