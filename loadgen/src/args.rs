@@ -17,8 +17,8 @@ pub fn usage() -> String {
 #[derive(Debug, PartialEq)]
 pub struct Config {
     pub url: String,
-    pub requests: u64,
-    pub concurrency: u64,
+    pub requests: usize,
+    pub concurrency: usize,
     pub timeout: u64,
 }
 
@@ -49,13 +49,13 @@ pub fn parse(args: Vec<String>) -> Result<Parsed, String> {
             "-r" | "-requests" | "--requests" => {
                 let value = take_value(&mut iter, "--requests")?;
                 conf.requests = value
-                    .parse::<u64>()
+                    .parse::<usize>()
                     .map_err(|_| format!("invalid --requests value: {value}"))?;
             }
             "-c" | "-concurrency" | "--concurrency" => {
                 let value = take_value(&mut iter, "--concurrency")?;
                 conf.concurrency = value
-                    .parse::<u64>()
+                    .parse::<usize>()
                     .map_err(|_| format!("invalid --concurrency value: {value}"))?;
             }
             "-t" | "-timeout" | "--timeout" => {
