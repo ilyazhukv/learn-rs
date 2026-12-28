@@ -82,7 +82,7 @@ fn take_value(iter: &mut impl Iterator<Item = String>, flag: &str) -> Result<Str
 #[cfg(test)]
 mod tests {
     use super::*;
-    
+
     fn parse_strs(args: &[&str]) -> Result<Parsed, String> {
         parse(args.iter().map(|s| s.to_string()).collect())
     }
@@ -92,10 +92,24 @@ mod tests {
         let cases: &[(&str, &[&str], Result<Parsed, String>)] = &[
             ("help flag", &["-h"], Ok(Parsed::Help)),
             ("default only", &[], Ok(Parsed::Config(Config::default()))),
-            ("override url only", &["--url", "http://example.com"], Ok(Parsed::Config(Config
-                {url: "http://example.com".to_string(), ..Default::default()}))),
-            ("missing value", &["--url"], Err("--url requires a value".to_string())),
-            ("unknown flag", &["--test_flag"], Err("unknown flag: --test_flag".to_string())),
+            (
+                "override url only",
+                &["--url", "http://example.com"],
+                Ok(Parsed::Config(Config {
+                    url: "http://example.com".to_string(),
+                    ..Default::default()
+                })),
+            ),
+            (
+                "missing value",
+                &["--url"],
+                Err("--url requires a value".to_string()),
+            ),
+            (
+                "unknown flag",
+                &["--test_flag"],
+                Err("unknown flag: --test_flag".to_string()),
+            ),
         ];
 
         for (name, args, expected) in cases {
