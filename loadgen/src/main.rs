@@ -1,5 +1,10 @@
 use std::{
-    env::args, io::{Write, copy, sink}, net::{TcpStream, ToSocketAddrs}, process::ExitCode, thread, time::{Duration, Instant}
+    env::args,
+    io::{Write, copy, sink},
+    net::{TcpStream, ToSocketAddrs},
+    process::ExitCode,
+    thread,
+    time::{Duration, Instant},
 };
 
 use crate::{
@@ -50,12 +55,12 @@ fn run(conf: Config) -> ExitCode {
             Some(addr) => addr,
             None => {
                 eprintln!("addr not found");
-                return ExitCode::FAILURE
+                return ExitCode::FAILURE;
             }
         },
         Err(err) => {
             eprintln!("{err}");
-            return ExitCode::FAILURE
+            return ExitCode::FAILURE;
         }
     };
 
@@ -84,16 +89,25 @@ fn run(conf: Config) -> ExitCode {
                 for _ in 0..count {
                     let local_time = Instant::now();
 
-                    let mut stream = match TcpStream::connect_timeout(&socket_addr, Duration::from_millis(timeout)) {
+                    let mut stream = match TcpStream::connect_timeout(
+                        &socket_addr,
+                        Duration::from_millis(timeout),
+                    ) {
                         Ok(stream) => stream,
-                        Err(_) => continue
+                        Err(_) => continue,
                     };
 
-                    if stream.set_read_timeout(Some(Duration::from_millis(timeout))).is_err() {
+                    if stream
+                        .set_read_timeout(Some(Duration::from_millis(timeout)))
+                        .is_err()
+                    {
                         continue;
                     }
 
-                    if stream.set_write_timeout(Some(Duration::from_millis(timeout))).is_err() {
+                    if stream
+                        .set_write_timeout(Some(Duration::from_millis(timeout)))
+                        .is_err()
+                    {
                         continue;
                     }
 
@@ -123,7 +137,7 @@ fn run(conf: Config) -> ExitCode {
     });
 
     let total_time = total_time.elapsed();
-    
+
     let data = calculate_result(&total_time, times, conf.requests);
 
     println!(
