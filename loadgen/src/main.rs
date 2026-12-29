@@ -1,9 +1,5 @@
 use std::{
-    env::args,
-    io::{Read, Write},
-    net::TcpStream,
-    process::ExitCode,
-    time::{Duration, Instant},
+    env::args, io::{Write, copy, sink}, net::{TcpStream, ToSocketAddrs}, process::ExitCode, thread, time::{Duration, Instant}
 };
 
 use crate::{
@@ -49,40 +45,85 @@ fn run(conf: Config) -> ExitCode {
         None => (addr, ""),
     };
 
-    let mut times: Vec<Duration> = Vec::new();
-    let mut resps: Vec<u8> = Vec::new();
+    let socket_addr = match host_port.to_socket_addrs() {
+        Ok(mut addrs) => match addrs.next() {
+            Some(addr) => addr,
+            None => {
+                eprintln!("addr not found");
+                return ExitCode::FAILURE
+            }
+        },
+        Err(err) => {
+            eprintln!("{err}");
+            return ExitCode::FAILURE
+        }
+    };
+
     let http_requests =
         format!("GET /{path} HTTP/1.1\r\nHost: {host_port}\r\nConnection: close\r\n\r\n");
 
-    let total_start = Instant::now();
-    for _ in 0..conf.requests {
-        let start = Instant::now();
+    let timeout = conf.timeout;
+    let requests = conf.requests;
+    let concurrency = conf.concurrency;
+    let http_req_bytes = http_requests.as_bytes();
 
-        let mut stream = match TcpStream::connect(host_port) {
-            Ok(stream) => stream,
-            Err(_) => continue,
-        };
+    let base = requests / concurrency;
+    let rem = requests % concurrency;
 
-        if stream
-            .set_read_timeout(Some(Duration::from_millis(conf.timeout)))
-            .is_err()
-        {
-            continue;
+    let total_time = Instant::now();
+
+    let times = thread::scope(|s| {
+        let mut handles = Vec::new();
+
+        for i in 0..concurrency {
+            let count = base + if i < rem { 1 } else { 0 };
+
+            let h = s.spawn(move || {
+                let mut times = Vec::new();
+
+                for _ in 0..count {
+                    let local_time = Instant::now();
+
+                    let mut stream = match TcpStream::connect_timeout(&socket_addr, Duration::from_millis(timeout)) {
+                        Ok(stream) => stream,
+                        Err(_) => continue
+                    };
+
+                    if stream.set_read_timeout(Some(Duration::from_millis(timeout))).is_err() {
+                        continue;
+                    }
+
+                    if stream.set_write_timeout(Some(Duration::from_millis(timeout))).is_err() {
+                        continue;
+                    }
+
+                    if stream.write_all(http_req_bytes).is_err() {
+                        continue;
+                    }
+
+                    if copy(&mut stream, &mut sink()).is_err() {
+                        continue;
+                    }
+
+                    times.push(local_time.elapsed());
+                }
+
+                times
+            });
+
+            handles.push(h);
         }
 
-        if stream.write_all(http_requests.as_bytes()).is_err() {
-            continue;
+        let mut collect = Vec::new();
+        for h in handles {
+            collect.extend(h.join().unwrap());
         }
 
-        match stream.read_to_end(&mut resps) {
-            Ok(resp) => resp,
-            Err(_) => continue,
-        };
+        collect
+    });
 
-        times.push(start.elapsed());
-    }
-    let total_time = total_start.elapsed();
-
+    let total_time = total_time.elapsed();
+    
     let data = calculate_result(&total_time, times, conf.requests);
 
     println!(
