@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+#[derive(Debug, PartialEq)]
 pub struct ResultData {
     pub ok: usize,
     pub failed: usize,
@@ -47,5 +48,37 @@ pub fn calculate_result(
         p50,
         p95,
         p99,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_calculate() {
+        let cases: &[(&str, &Duration, Vec<Duration>, usize, Option<ResultData>)] = &[
+            ("clean slice", &Duration::ZERO, vec![], 0, None),
+            ("sort data", &Duration::from_secs(1), vec![Duration::from_millis(1), Duration::from_millis(2), Duration::from_millis(3), Duration::from_millis(4)], 4, None),
+            ("unsort data", &Duration::from_secs(1), vec![Duration::from_millis(1), Duration::from_millis(2), Duration::from_millis(3), Duration::from_millis(4)], 4, None),
+            ("test failed", &Duration::from_secs(1), vec![Duration::from_millis(1), Duration::from_millis(2), Duration::from_millis(3), Duration::from_millis(4)], 10,
+                Some(ResultData{ok: 4, failed: 6, good_put: 4f64, rps: 10f64, p50: Duration::from_millis(3), p95: Duration::from_millis(4), p99: Duration::from_millis(4)})),
+            ("correct req", &Duration::from_secs(1), vec![Duration::from_millis(1), Duration::from_millis(2), Duration::from_millis(3), Duration::from_millis(4)], 4,
+                Some(ResultData { ok: 4, failed: 0, rps: 4f64, good_put: 4f64, p50: Duration::from_millis(3), p95: Duration::from_millis(4), p99: Duration::from_millis(4)}))
+        ];
+
+        for (name, g_time, v_time, req, want) in cases {
+            let v_clone = v_time.clone();
+            let d = calculate_result(&g_time, v_time.clone(), *req);
+
+            assert!(d.p50 <= d.p95, "p50 > p95 in {name}");
+            assert!(d.p95 <= d.p99, "p95 > p99 in {name}");
+            assert_eq!(d.ok + d.failed, *req, "ok + failed != req in {name}");
+            assert_eq!(*v_time, *v_clone, "mutable times in {name}");
+            match want {
+                Some(w) => assert_eq!(d, *w, "test: {name}"),
+                None => continue
+            }
+        }
     }
 }
